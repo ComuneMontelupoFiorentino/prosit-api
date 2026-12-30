@@ -44,6 +44,9 @@ class v2Ctrl extends jController implements jIRestController
             $utente = jAuth::getUserSession();
             $gruppi = $this->gruppiLizmap($utente->login);
 
+            if ($percorso === 'log') {
+                return $this->logBrowser($utente);
+            }
             if ($percorso === 'auth/me') {
                 return $this->json(200, array(
                     'login' => $utente->login,
@@ -237,6 +240,9 @@ class v2Ctrl extends jController implements jIRestController
         if ($stato >= 400) {
             return $this->erroreDb($stato, (string) $corpo);
         }
+        if (in_array($metodo, array('POST', 'PATCH', 'DELETE'), true)) {
+            $this->registraOperazione($metodo, $percorso, $qs, $stato, $tipo);
+        }
         $rep = $this->risposta($stato, $rh['content-type'] ?? 'application/json');
         foreach (array('content-range' => 'Content-Range', 'preference-applied' => 'Preference-Applied') as $k => $n) {
             if (isset($rh[$k])) {
@@ -259,7 +265,80 @@ class v2Ctrl extends jController implements jIRestController
         if (!$ok) {
             throw new RuntimeException('Servizio non disponibile.', 503);
         }
-        return $this->json(200, array('stato' => 'ok', 'versione' => '2.0.1'));
+        return $this->json(200, array('stato' => 'ok', 'versione' => '2.0.2'));
+    }
+
+    /* ------------------------------------------------------------------ registri */
+
+    /**
+     * Operazioni riuscite (inserimento, modifica, eliminazione, funzioni in POST) nel registro
+     * di Lizmap (Amministrazione -> Log), voce "prositApi". Lo stesso evento usato da Lizmap per
+     * le modifiche dalle mappe: rispetta le impostazioni di lizmapLogConfig.ini.php.
+     * Il corpo della richiesta non viene registrato (puo' contenere dati personali).
+     */
+    private function registraOperazione($metodo, $percorso, $qs, $stato, $tipo)
+    {
+        try {
+            $azioni = array('POST' => 'inserimento', 'PATCH' => 'modifica', 'DELETE' => 'eliminazione');
+            $azione = strncmp($percorso, 'rpc/', 4) === 0 ? 'funzione' : $azioni[$metodo];
+            $filtro = $qs !== '' ? ' ' . $this->pulisci(rawurldecode($qs), 300) : '';
+            jEvent::notify('LizLogItem', array(
+                'key' => 'prositApi',
+                'content' => $azione . ' ' . $percorso . $filtro . ' -> ' . $stato
+                    . ' [' . $this->rid . ($tipo === 'programma' ? ', da programma' : '') . ']',
+                'repository' => '',
+                'project' => '',
+            ));
+        } catch (Throwable $e) {
+            // il registro non deve mai far fallire l'operazione, che e' gia' avvenuta
+            jLog::log('prositapi [' . $this->rid . '] registro operazioni non scritto: ' . $e->getMessage(), 'error');
+        }
+    }
+
+    /**
+     * POST /v2/log: errori visti dalla pagina nel browser -> lizmap/var/log/errors.log.
+     * Corpo JSON: {pagina, tipo, metodo, risorsa, stato, request_id, messaggio}. Max 60 per ora per sessione.
+     */
+    private function logBrowser($u)
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            throw new RuntimeException('Metodo non consentito.', 405);
+        }
+        $raw = (string) file_get_contents('php://input', false, null, 0, 4097);
+        if (strlen($raw) > 4096) {
+            throw new RuntimeException('Corpo della richiesta troppo grande.', 413);
+        }
+        $d = json_decode($raw, true);
+        if (!is_array($d)) {
+            throw new RuntimeException('Il corpo deve essere JSON.', 400);
+        }
+        $ora = time();
+        $lim = $_SESSION['prositapi_log'] ?? array('da' => $ora, 'n' => 0);
+        if ($ora - (int) $lim['da'] > 3600) {
+            $lim = array('da' => $ora, 'n' => 0);
+        }
+        $lim['n'] = (int) $lim['n'] + 1;
+        $_SESSION['prositapi_log'] = $lim;
+        if ($lim['n'] > 60) {
+            return $this->json(202, array('registrato' => false));
+        }
+        $v = function ($k, $n) use ($d) {
+            return $this->pulisci(is_scalar($d[$k] ?? null) ? (string) $d[$k] : '', $n);
+        };
+        jLog::log('prositapi-browser [' . $this->rid . '] utente=' . $u->login
+            . ' pagina=' . $v('pagina', 200) . ' tipo=' . $v('tipo', 20)
+            . ' richiesta=' . trim($v('metodo', 10) . ' ' . $v('risorsa', 150))
+            . ' stato=' . $v('stato', 5) . ' request_id=' . $v('request_id', 32)
+            . ' da=' . ($_SERVER['REMOTE_ADDR'] ?? '-')
+            . ' : ' . $v('messaggio', 500), 'warning');
+        return $this->json(202, array('registrato' => true));
+    }
+
+    /** Testo su una riga, senza caratteri di controllo, tagliato a $n caratteri */
+    private function pulisci($s, $n)
+    {
+        $s = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $s);
+        return mb_substr($s === null ? '' : $s, 0, $n);
     }
 
     private function risposta($stato, $tipo)

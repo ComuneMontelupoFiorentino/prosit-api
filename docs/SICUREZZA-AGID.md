@@ -59,6 +59,7 @@ gruppi Lizmap in ruoli PostgreSQL.
 | Percorsi ammessi | solo `/<risorsa>` e `/rpc/<funzione>` in kebab-case (espressione regolare in `urls.xml`): schemi interni non raggiungibili (testato) | ✅ |
 | Metodi e intestazioni | `PUT` rifiutato; `PATCH`/`DELETE` solo con un filtro; `Accept` e `Prefer` da elenco chiuso; `Content-Type` JSON obbligatorio; corpo massimo 1 MB | ✅ |
 | CSRF | modifiche con la sessione del browser solo se `Origin`/`Referer` e' lo stesso sito (o in `origini_consentite`); nessun CORS | ✅ |
+| Dati personali ridotti al necessario | `segnalazioni` non espone email e telefono del cittadino (`escludi` in `config/api.yaml`); le viste per Rekla non contengono dati del cittadino; il corpo delle richieste non viene registrato | ✅ |
 | Errori senza dettagli interni (API8) | `application/problem+json` (RFC 7807) con messaggio generico e `request_id`; mai SQL, nomi di tabelle o tracce | ✅ |
 | Intestazioni di sicurezza | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store` | ✅ |
 | Limiti di risorse (API4) | `db-max-rows` 5000, `statement_timeout` 30 s per ruolo, pool limitato, `CONNECTION LIMIT` | ✅ |
@@ -68,6 +69,7 @@ gruppi Lizmap in ruoli PostgreSQL.
 | Requisito | Come | |
 |---|---|---|
 | Tracciabilita' delle modifiche | `api_auth.audit`: utente, ruolo, tipo di accesso (sessione/programma), metodo, percorso; conservazione con `pulisci_audit` (365 gg) | ✅ |
+| Scritture riuscite | anche in *Amministrazione → Log* di Lizmap, voce `prositApi`, senza il corpo della richiesta | ✅ |
 | Accessi rifiutati | log di Lizmap (`lizmap/var/log/`), senza password | ✅ |
 | Log senza segreti | mai password, token o cookie | ✅ |
 | Monitoraggio | controllare periodicamente gli accessi Basic rifiutati (log di Lizmap) e `journalctl -u postgrest-prosit-api` | ⚠️ processo |
@@ -87,7 +89,7 @@ gruppi Lizmap in ruoli PostgreSQL.
 | Requisito | Come | |
 |---|---|---|
 | HTTPS obbligatorio per le API (LG sicurezza API, ModI ID_AUTH_CHANNEL_01) | il modulo rifiuta Basic su HTTP (tranne da localhost) | ✅ nel codice |
-| TLS sul server | **Lizmap oggi risponde su `http://<server>`**: configurare un certificato e HTTPS (TLS 1.2 minimo, 1.3 preferito), reindirizzare HTTP→HTTPS e aggiungere in Apache `Header always set Strict-Transport-Security "max-age=31536000"` | ⚠️ **bloccante per gli utenti tecnici** |
+| TLS sul server | Lizmap risponde in HTTPS con un certificato autofirmato: i programmi devono verificarlo o fissarne l'impronta (README §4). Resta da installare il certificato dell'ente, reindirizzare HTTP→HTTPS e aggiungere in Apache `Header always set Strict-Transport-Security "max-age=31536000"` | ⚠️ consigliato |
 | PHP-FPM | `CGIPassAuth On` sulla cartella `lizmap/www` (vedi README §4), altrimenti il Basic non arriva a PHP | ⚠️ se si usa FPM |
 | Blocco dei tentativi per IP | fail2ban con un filtro sulla riga `prositapi: accesso Basic rifiutato` del log di Lizmap (es. 10 errori in 10 minuti → blocco 1 ora) | ⚠️ consigliato |
 | PostgREST isolato | solo 127.0.0.1; servizio systemd con utente temporaneo senza privilegi (`DynamicUser`), `ProtectSystem=strict`, `NoNewPrivileges`, nessuna capability, `MemoryMax`; riavvio automatico | ✅ |

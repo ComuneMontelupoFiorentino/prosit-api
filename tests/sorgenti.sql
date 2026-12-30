@@ -26,12 +26,13 @@ ALTER ROLE prosit_ro SET default_transaction_read_only = on;
 CREATE EXTENSION postgis;
 CREATE SCHEMA segn; CREATE SCHEMA audit; CREATE SCHEMA administration; CREATE SCHEMA buildings;
 CREATE TABLE segn.segn_id (
-  seg_id serial PRIMARY KEY, seg_i_rek_alias text, seg_i_rek_n text, isfrom text, stato_segn text,
-  seg_t_mat text, seg_o_ogg text, seg_o_desc text, seg_s_ac_d date DEFAULT current_date, seg_i_nc text, seg_i_cog text,
-  seg_o_n text, man_es text, office_manager text, seg_l_ind text, seg_l_civ text, ident text, segn_ogg_gen text,
+  seg_id serial PRIMARY KEY, seg_i_rek_alias text, seg_i_rek_n text, isfrom text DEFAULT 'rekla', stato_segn text,
+  seg_t_mat text, seg_o_ogg varchar(255), seg_o_desc text, seg_s_ac_d date DEFAULT current_date, seg_i_nc text, seg_i_cog text,
+  seg_o_n varchar(255), seg_i_pvt_mail text, seg_i_pvt_tel text, seg_i_ty_cont text, seg_i_pvt_rx text,
+  additional_fields jsonb, op_gen char(50), date_gen varchar(10), note_gen text, man_es text, office_manager text, seg_l_ind text, seg_l_civ text, ident text, segn_ogg_gen text,
   note_maintainer text, seg_o_img text, seg_s_ac_op text, high_complexity boolean DEFAULT false,
   update_date timestamptz DEFAULT now(), insert_timestamp timestamptz DEFAULT now(),
-  latitude numeric, longitude numeric, geom geometry(Point, 3003)
+  latitude numeric, longitude numeric, x float8, y float8, geom geometry(Point, 3003)
 );
 INSERT INTO segn.segn_id (seg_i_rek_alias, seg_i_rek_n, isfrom, stato_segn, seg_t_mat, seg_o_ogg, seg_o_desc, seg_i_nc, seg_i_cog,
   man_es, office_manager, seg_l_ind, seg_l_civ, ident, segn_ogg_gen, latitude, longitude, geom) VALUES
@@ -47,9 +48,21 @@ INSERT INTO segn.reporting_ticket_deleted (id_prosit,status,action_date,action_d
 CREATE TABLE audit.frontend_communication (id serial, id_ticket int, type text, status_desc text, subject text, link_twprj text, timing text);
 CREATE TABLE audit.todo_queue (id serial PRIMARY KEY, id_segn int, insert_by_app text, status text, subject text, created_at timestamptz DEFAULT now(), sent_at timestamptz, id_todo_twprj text);
 INSERT INTO audit.todo_queue (id_segn, insert_by_app, status, subject, id_todo_twprj) VALUES (1, 'rekla', 'sended', 'Verifica telecamera', '4711');
-CREATE TABLE segn.ident_coord (ident text, tema text, oggetto_spec text);
+CREATE TABLE segn.ident_coord (ident text, tema text, oggetto_spec text, coord_x float8, coord_y float8);
 INSERT INTO segn.ident_coord VALUES ('ALB-1','Verde','Albero');
-CREATE TABLE segn.rekla_doc (seg_i_rek_n text, path_doc text);
+CREATE TABLE segn.rekla_doc (id serial PRIMARY KEY, seg_i_rek_n text, doc_id int, path_doc text);
+-- per sql/esterni/rekla_segnalazioni_23.sql
+CREATE TABLE segn.stato_segn_list (id serial PRIMARY KEY, stato char(40));
+INSERT INTO segn.stato_segn_list (stato) VALUES ('Accettata'),('Assegnata'),('Eseguita'),('Verificata e chiusa');
+CREATE TABLE segn.accessi_foreign (acc_id int, acc_a_top_rif text, acc_a_civico_comp text);
+INSERT INTO segn.accessi_foreign VALUES (1,'VIA ROMA','1'),(2,'VIA ROMA','2/A'),(3,'PIAZZA CENTRALE','5');
+CREATE TABLE segn.stradario_foreign_diss (s_a_del_den text, geom_diss geometry);
+INSERT INTO segn.stradario_foreign_diss VALUES ('VIA ROMA', ST_GeomFromText('LINESTRING(0 0, 300 0)'));
+CREATE TABLE segn.ticket_relations (id serial PRIMARY KEY, parent_ticket_id int NOT NULL, child_ticket_id int NOT NULL UNIQUE, created_by text NOT NULL);
+CREATE TABLE segn.reporting_ticket (id serial PRIMARY KEY, action_description text, action_user text, action_date timestamp DEFAULT now(),
+  id_ticket int, is_from text, id_prosit int, action_ty text, status text, error_desc text, error_fields boolean DEFAULT false);
+INSERT INTO segn.reporting_ticket (action_description, action_user, id_ticket, is_from, id_prosit, status) VALUES
+ ('Preso in carico','ufficio',501,'rekla',1,'Assegnata'),('Senza ticket','ufficio',999,'rekla',null,'Assegnata'),('Altro sistema','ufficio',1,'prosit',3,'Sospesa');
 CREATE TABLE segn.issue_docs_attachment (id_ticket int, path_doc text);
 CREATE TABLE administration.assignee_list (man_es text, alias_name text);
 INSERT INTO administration.assignee_list VALUES ('man_verde_es','Cooperativa Orizzonti');

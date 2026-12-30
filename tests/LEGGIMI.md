@@ -3,8 +3,10 @@
 | File | Dove si lancia | Cosa serve |
 |---|---|---|
 | `collaudo_vm.sh` | **sulla VM**, dopo `prosit-api installa` | un utente tecnico Lizmap col diritto "Accesso alle API da programmi" |
+| `collaudo_rekla.sh` | **su un server di prova**, dopo l'attivazione di docs/REKLA.md | l'utente tecnico di Rekla; crea un ticket finto e lo elimina |
 | `installa_test.sh` | ambiente di prova | PostgreSQL 16 su 127.0.0.1:5433 (superuser `postgres`/`postgres`) |
 | `test_db.sh` | ambiente di prova | dopo `installa_test.sh`, su un database `api` appena creato (alcuni test contano righe) |
+| `test_rekla.py` | ambiente di prova | dopo `installa_test.sh`: PostgREST vero con `jwt-secret` di prova (HS256, almeno 32 caratteri) e PyJWT |
 | `test_lizmap.sh` | ambiente di prova | un Lizmap 3.9 di prova con il modulo e gli utenti sotto |
 | `test_client.mjs` | ambiente di prova | Node 18+, un cookie di sessione del Lizmap di prova |
 | `finto_postgrest.php` | ambiente di prova | sostituto di PostgREST (verifica RS256 con la chiave pubblica in `FINTO_PUB`) |

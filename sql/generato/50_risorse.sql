@@ -1,5 +1,5 @@
 -- ============================================================================
--- GENERATO da bin/genera_api.py (api.yaml) il 2026-11-02 09:27 UTC
+-- GENERATO da bin/genera_api.py (api.yaml) il 2026-12-30 11:50 UTC
 -- NON MODIFICARE: cambiare config/api.yaml e rigenerare.
 -- Uso (da superuser):  psql -d api -v pw_<utente>=... -f sql/generato/50_risorse.sql
 -- ============================================================================
@@ -12,6 +12,7 @@ BEGIN;
 CALL api_admin.gruppo('admins', ARRAY['admins']::text[], 'Amministratori');
 CALL api_admin.gruppo('tvcc', ARRAY['admins', 'vigili', 'ced']::text[], 'Registro controlli videosorveglianza');
 CALL api_admin.gruppo('manutentori_verde', ARRAY['man_verde_es', 'man_int']::text[], 'Manutentori del verde (esterni e interni)');
+CALL api_admin.gruppo('rekla', ARRAY['rekla']::text[], 'Rekla (invio e aggiornamento dei ticket)');
 
 -- database esterni (postgres_fdw)
 CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;
@@ -24,6 +25,7 @@ CALL api_admin.database('ip', 'ip_2020_2022', '127.0.0.1', 5432, 'prosit_api_ro'
 CALL api_admin.importa('segn', 'segn', ARRAY['segn_id', 'reporting_ticket_deleted', 'ident_coord', 'rekla_doc', 'issue_docs_attachment', 'insert_ticket_tvcc_rekla_v']::text[]);
 CALL api_admin.importa('segn', 'audit', ARRAY['frontend_communication', 'todo_queue', 'list_tvcc_reported', 'daily_log_tvcc', 'mail_queue']::text[]);
 CALL api_admin.importa('segn', 'administration', ARRAY['assignee_list', 'login_rekla_prosit']::text[]);
+CALL api_admin.importa('segn', 'rekla_api', ARRAY['stati', 'vie', 'civici', 'ticket_stati', 'aggiornamenti', 'comando']::text[]);
 CALL api_admin.importa('segn', 'buildings', ARRAY['list_tickets_full_all_v', 'reporting_ticket', 'attached_docs_ticket']::text[]);
 CALL api_admin.importa('llpp', 'prog', ARRAY['manomissioni_sheet_v', 'manomissioni_attachs']::text[]);
 CALL api_admin.importa('ip', 'punti_luce', ARRAY['sheet_supporti_v']::text[]);
@@ -32,7 +34,7 @@ CALL api_admin.importa('vp', 'interventi', ARRAY['join_int_user', 'obj_mantainer
 CALL api_admin.importa('vp', 'gestione', ARRAY['pian_int', 'pian_int_street']::text[]);
 
 -- risorse (viste in schema api + GRANT)
-CALL api_admin.risorsa($j${"nome": "segnalazioni", "descrizione": "Segnalazioni (Rekla / Twproject / Prosit)", "sorgente": "segn.segn.segn_id", "chiave": "seg_id", "escludi": ["geom"], "lettura": ["utenti"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "segnalazioni", "descrizione": "Segnalazioni (Rekla / Twproject / Prosit)", "sorgente": "segn.segn.segn_id", "chiave": "seg_id", "escludi": ["geom", "seg_i_pvt_mail", "seg_i_pvt_tel"], "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "segnalazioni-cronologia", "descrizione": "Aggiornamenti di stato della segnalazione (filtrare con id_prosit)", "sorgente": "segn.segn.reporting_ticket_deleted", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "segnalazioni-comunicazioni", "descrizione": "Comunicazioni inviate per il ticket (filtrare con id_ticket)", "sorgente": "segn.audit.frontend_communication", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "todo", "descrizione": "Attivita' (ToDo Twproject) collegate al ticket (filtrare con id_segn)", "sorgente": "segn.audit.todo_queue", "lettura": ["utenti"]}$j$::jsonb);
@@ -40,6 +42,11 @@ CALL api_admin.risorsa($j${"nome": "segnalazioni-coordinate", "descrizione": "Te
 CALL api_admin.risorsa($j${"nome": "segnalazioni-allegati-rekla", "descrizione": "Allegati Rekla (filtrare con seg_i_rek_n)", "sorgente": "segn.segn.rekla_doc", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "segnalazioni-allegati-twproject", "descrizione": "Allegati Twproject (filtrare con id_ticket)", "sorgente": "segn.segn.issue_docs_attachment", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "assegnatari", "descrizione": "Elenco assegnatari (man_es -> alias_name)", "sorgente": "segn.administration.assignee_list", "lettura": ["utenti"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "rekla-stati", "descrizione": "Stati previsti per i ticket (ordinare per id)", "sorgente": "segn.rekla_api.stati", "lettura": ["rekla"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "rekla-vie", "descrizione": "Vie con almeno un civico e raggio di ricerca degli oggetti (metri)", "sorgente": "segn.rekla_api.vie", "lettura": ["rekla"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "rekla-civici", "descrizione": "Numeri civici (filtrare con via, oppure leggere a pagine)", "sorgente": "segn.rekla_api.civici", "lettura": ["rekla"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "rekla-ticket-stati", "descrizione": "Stato attuale dei ticket nati in Rekla (filtrare con update_date)", "sorgente": "segn.rekla_api.ticket_stati", "chiave": "seg_id", "lettura": ["rekla"]}$j$::jsonb);
+CALL api_admin.risorsa($j${"nome": "rekla-aggiornamenti", "descrizione": "Aggiornamenti di ProSIT da riportare in Rekla (ordinare per action_date)", "sorgente": "segn.rekla_api.aggiornamenti", "chiave": "id", "lettura": ["rekla"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "bit-ticket", "descrizione": "Ticket edifici (vista completa)", "sorgente": "segn.buildings.list_tickets_full_all_v", "chiave": "id", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "bit-cronologia", "descrizione": "Aggiornamenti ticket edifici (filtrare con id_ticket)", "sorgente": "segn.buildings.reporting_ticket", "lettura": ["utenti"]}$j$::jsonb);
 CALL api_admin.risorsa($j${"nome": "bit-allegati", "descrizione": "Allegati ticket edifici (filtrare con id_ticket)", "sorgente": "segn.buildings.attached_docs_ticket", "lettura": ["utenti"]}$j$::jsonb);
@@ -55,7 +62,7 @@ CALL api_admin.risorsa($j${"nome": "vp-oggetti-manutentore", "descrizione": "Zon
 
 -- risorse non piu' presenti nella configurazione
 DO $$ DECLARE n text; BEGIN
-  FOR n IN SELECT nome FROM api_auth.risorse WHERE nome <> ALL (ARRAY['segnalazioni', 'segnalazioni-cronologia', 'segnalazioni-comunicazioni', 'todo', 'segnalazioni-coordinate', 'segnalazioni-allegati-rekla', 'segnalazioni-allegati-twproject', 'assegnatari', 'bit-ticket', 'bit-cronologia', 'bit-allegati', 'tvcc-apparati', 'tvcc-ticket', 'tvcc-log', 'manomissioni', 'manomissioni-allegati', 'pali-luce', 'pali-luce-interventi', 'vp-tipi-intervento', 'vp-oggetti-manutentore']::text[]) LOOP
+  FOR n IN SELECT nome FROM api_auth.risorse WHERE nome <> ALL (ARRAY['segnalazioni', 'segnalazioni-cronologia', 'segnalazioni-comunicazioni', 'todo', 'segnalazioni-coordinate', 'segnalazioni-allegati-rekla', 'segnalazioni-allegati-twproject', 'assegnatari', 'rekla-stati', 'rekla-vie', 'rekla-civici', 'rekla-ticket-stati', 'rekla-aggiornamenti', 'bit-ticket', 'bit-cronologia', 'bit-allegati', 'tvcc-apparati', 'tvcc-ticket', 'tvcc-log', 'manomissioni', 'manomissioni-allegati', 'pali-luce', 'pali-luce-interventi', 'vp-tipi-intervento', 'vp-oggetti-manutentore']::text[]) LOOP
     CALL api_admin.rimuovi_risorsa(n); RAISE NOTICE 'Rimossa risorsa %', n;
   END LOOP;
 END $$;

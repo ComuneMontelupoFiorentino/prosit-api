@@ -157,6 +157,13 @@ Messaggi d'errore per il client: `RAISE EXCEPTION USING ERRCODE = '22023'` (→ 
 `'42501'` (→ 403), `'P0002'` (→ 404), con `MESSAGE` in italiano: e' l'unico testo che arriva
 al client; tutto il resto resta nel log.
 
+**Quando servono molte scritture nel database di origine**, con trigger che toccano altre tabelle, non dare
+permessi larghi a `prosit_rw`: creare nel database di origine una vista "comando" con un trigger
+`INSTEAD OF INSERT` `SECURITY DEFINER` e chiamarla con `INSERT ... RETURNING`. L'esempio completo e'
+`sql/esterni/rekla_segnalazioni_23.sql` con `sql/70_rekla.sql` (vedi [REKLA.md](REKLA.md)). I collegamenti
+`postgres_fdw` lavorano su una fotografia dei dati: contro i doppioni serve un indice univoco, un controllo
+"esiste gia'?" da solo non basta.
+
 ## 7. Percorsi che non sono tabelle o funzioni
 
 Tutto passa da PostgREST: il modulo Lizmap non contiene regole sui dati e **non va

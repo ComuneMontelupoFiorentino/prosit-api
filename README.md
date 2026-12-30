@@ -13,6 +13,7 @@ resta attiva durante la migrazione.
 | [INSTALLAZIONE.md](INSTALLAZIONE.md) | **installazione sulla VM passo per passo**, con i comandi per l'amministratore |
 | questo file | architettura, installazione, Apache, **aggiornamento di Lizmap**, esercizio |
 | [docs/NUOVE-API.md](docs/NUOVE-API.md) | come aggiungere risorse e funzioni in futuro |
+| [docs/REKLA.md](docs/REKLA.md) | funzioni con cui Rekla crea e aggiorna i ticket |
 | [docs/MIGRAZIONE.md](docs/MIGRAZIONE.md) | da v1 a v2: endpoint e modifiche ai servizi |
 | [docs/SICUREZZA-AGID.md](docs/SICUREZZA-AGID.md) | verifica rispetto alle linee guida AgID/ACN |
 | [config/api.yaml](config/api.yaml) | **unico file** di risorse, gruppi, database e servizi |
@@ -46,7 +47,8 @@ resta attiva durante la migrazione.
    fdw_*      tabelle esterne (postgres_fdw), utenti prosit_ro / prosit_rw
             │
             ▼
- segnalazioni_23 · llpp · vp · ip_2020_2022 (database esistenti, invariati)
+ segnalazioni_23 · llpp · vp · ip_2020_2022 (database esistenti; in segnalazioni_23 si aggiunge
+ solo lo schema rekla_api, vedi docs/REKLA.md)
 ```
 
 **Codice nostro al minimo.** Autenticazione, sessioni, password, utenti disattivati, gruppi
@@ -101,6 +103,8 @@ systemd/                      modelli delle unita' systemd (prosit-api systemd l
 apache/                       proposta di 000-default.conf e default-ssl.conf (vedi §4)
 sql/00..40_*.sql              ruoli, database "api", struttura, utenti/audit, procedure di amministrazione
 sql/60_servizi.sql            RPC: segnalazione-mail, calendario-*
+sql/70_rekla.sql              RPC: rekla-* (ticket di Rekla, docs/REKLA.md)
+sql/esterni/                  oggetti da creare nei database di origine (una volta, da superuser)
 sql/generato/50_risorse.sql   GENERATO da api.yaml
 postgrest/prosit-api.conf     configurazione di PostgREST (generata)
 assets/prosit-api-v2.js       client JS (stessi metodi di Prosit.api v1)
@@ -178,7 +182,8 @@ percorso del collegamento `/var/www/lizmap-web-client` (punto 1): copiarli solo 
 3. **`SSLProtocol -all +TLSv1.2 +TLSv1.3`** nel 443 (raccomandazioni AgID/ACN su TLS).
 4. **Certificato**: oggi e' quello autofirmato (`snakeoil`). Il browser funziona dopo l'avviso; i
    programmi devono **verificare** il certificato, non ignorarlo (`curl --cacert <certificato>`,
-   mai `-k`). Appena c'e' il certificato dell'ente: togliere il commento a `Redirect permanent`
+   mai `-k`) oppure la sua impronta (chiave pubblica, `curl --pinnedpubkey`), come fa Rekla: con
+   l'impronta il collegamento e' sicuro anche se il nome nel certificato non corrisponde. Appena c'e' il certificato dell'ente: togliere il commento a `Redirect permanent`
    nel :80 (tutto su HTTPS) e a `Strict-Transport-Security` nel 443. **Non** attivare HSTS con il
    certificato autofirmato: i browser non permetterebbero piu' di proseguire.
 
@@ -189,6 +194,9 @@ male manderebbe comunque la password in chiaro alla prima richiesta. Il modulo i
 Dopo le modifiche: `apachectl configtest` e ricaricare Apache.
 
 ## 5. Aggiornamento di Lizmap — cosa fare perche' non si rompa nulla
+
+Le versioni negli esempi sono indicative: la API e' in uso anche con Lizmap 3.10.1. Conta la cartella a cui
+punta l'Alias di Apache, anche se il suo nome riporta una versione precedente.
 
 Cosa sta dove (e perche' un aggiornamento non lo tocca):
 
@@ -263,6 +271,11 @@ await Prosit.api.rpc('segnalazione-mail', { seg_id: 123 });
 Gli errori sono `application/problem+json` (RFC 7807) con `detail` leggibile e `request_id`;
 gli accessi Basic rifiutati finiscono nel log di Lizmap (`lizmap/var/log/`).
 
+**Registri** (modulo 2.0.2): ogni scrittura riuscita compare in *Amministrazione → Log* di Lizmap con la voce
+`prositApi` (operazione, risorsa, filtro ed esito; mai il corpo della richiesta). Le pagine possono
+segnalare i propri errori con `POST /log` (solo sessione del browser, 60 all'ora), che finiscono in
+`lizmap/var/log/errors.log` con il `request_id` da confrontare.
+
 ## 7. Esercizio
 
 `prosit-api` e' anche in `/usr/local/bin/prosit/prosit-api`. Tutto con il tuo utente.
@@ -294,11 +307,14 @@ stessi nomi di quelli reali, firebase/php-jwt 7.2.1:
 | `tests/test_lizmap.sh` | modulo in Lizmap **dietro Apache 2.4 + PHP-FPM 8.3** con le configurazioni di `apache/`: sessione vera, Basic, utente disattivato, diritto jAcl2, gruppi Lizmap → GRANT, CSRF, errori senza dettagli interni, intestazioni, nessun cookie per Basic | 38/38 |
 | Basic su HTTP da un altro indirizzo / su HTTPS con certificato verificato | 403 "solo su HTTPS" / 200 | OK |
 | `tests/test_client.mjs` | client JS: filtri, `me()`, `one()`, `create()`, `rpc()`, errori | 10/10 |
+| `tests/test_rekla.py` | funzioni di Rekla con PostgREST 16.5, anche sulla struttura reale di `segnalazioni_23` con i suoi trigger: 20 creazioni insieme dello stesso ticket, modifiche contemporanee, dati non validi, permessi | 42/42 |
 | `tests/collaudo_vm.sh` | collaudo da lanciare sulla VM | 19/19 (in prova) |
+| `tests/collaudo_rekla.sh` | funzioni di Rekla attraverso Lizmap, da lanciare su un server di prova | da eseguire sulla VM |
 | installazione "come sulla VM" | utente senza sudo nel gruppo `www-data`, `/opt` e `/etc/prosit-api` create dall'"amministratore", Lizmap in cartella versionata con Alias in Apache: `installa`, permessi dei file letti dall'utente del servizio (`nobody` come `DynamicUser`), `ruota-jwt`, `manutenzione`, unita' systemd validate con `systemd-analyze verify` | OK |
 | aggiornamento di Lizmap 3.9.12 → "3.9.13" | procedura di §5 con il collegamento, cache scritta da `www-data` | 37/37, cache svuotata |
 
-Il binario di PostgREST non era scaricabile nell'ambiente di prova: e' stato usato un
+Per le funzioni di Rekla (`tests/test_rekla.py`) e' stato usato PostgREST 16.5 vero.
+Per le altre suite il binario non era scaricabile nell'ambiente di prova: e' stato usato un
 sostituto (`tests/finto_postgrest.php`) che verifica la firma RS256 come PostgREST, e systemd non
 gira nel contenitore di prova (le unita' sono state validate, non avviate). Sulla VM
 `prosit-api verifica` e `tests/collaudo_vm.sh` ripetono i controlli con PostgREST vero e systemd,

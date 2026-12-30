@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Prosit API
-  version: 2.0.0
+  version: 2.1.0
   description: 'API REST dei servizi Prosit (segnalazioni, videosorveglianza, manomissioni, verde, illuminazione).
 
 
@@ -25,6 +25,8 @@ info:
     - `tvcc`: Registro controlli videosorveglianza (Lizmap: admins, vigili, ced)
 
     - `manutentori_verde`: Manutentori del verde (esterni e interni) (Lizmap: man_verde_es, man_int)
+
+    - `rekla`: Rekla (invio e aggiornamento dei ticket) (Lizmap: rekla)
 
     - `utenti`: qualunque utente Lizmap autenticato'
   contact:
@@ -888,6 +890,329 @@ paths:
                   enum:
                   - verde
                   - strade
+  /rekla-stati:
+    get:
+      tags:
+      - risorse
+      summary: Stati previsti per i ticket (ordinare per id)
+      x-gruppi:
+      - rekla
+      parameters:
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - $ref: '#/components/parameters/prefer'
+      responses:
+        '200':
+          description: Righe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/R_rekla_stati'
+        '400': &id007
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '401': &id008
+          description: Non autenticato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '403': &id009
+          description: Permessi insufficienti
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429': &id010
+          description: Troppe richieste
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /rekla-vie:
+    get:
+      tags:
+      - risorse
+      summary: Vie con almeno un civico e raggio di ricerca degli oggetti (metri)
+      x-gruppi:
+      - rekla
+      parameters:
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - $ref: '#/components/parameters/prefer'
+      responses:
+        '200':
+          description: Righe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/R_rekla_vie'
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+  /rekla-civici:
+    get:
+      tags:
+      - risorse
+      summary: Numeri civici (filtrare con via, oppure leggere a pagine)
+      x-gruppi:
+      - rekla
+      parameters:
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - $ref: '#/components/parameters/prefer'
+      responses:
+        '200':
+          description: Righe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/R_rekla_civici'
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+  /rekla-ticket-stati:
+    get:
+      tags:
+      - risorse
+      summary: Stato attuale dei ticket nati in Rekla (filtrare con update_date)
+      x-gruppi:
+      - rekla
+      parameters:
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - $ref: '#/components/parameters/prefer'
+      responses:
+        '200':
+          description: Righe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/R_rekla_ticket_stati'
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+  /rekla-aggiornamenti:
+    get:
+      tags:
+      - risorse
+      summary: Aggiornamenti di ProSIT da riportare in Rekla (ordinare per action_date)
+      x-gruppi:
+      - rekla
+      parameters:
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - $ref: '#/components/parameters/prefer'
+      responses:
+        '200':
+          description: Righe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/R_rekla_aggiornamenti'
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+  /rpc/rekla-ticket-crea:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: nuovo ticket con allegati; se esiste gia'' (rekla_id + uuid) restituisce quello'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ticket: &id011
+                  type: object
+                  description: 'Campi: vedi docs/REKLA.md'
+                documenti: &id012
+                  type: array
+                  items:
+                    type: string
+                    format: uri
+  /rpc/rekla-ticket-aggiorna:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: modifica i campi inviati del ticket (l''uuid deve corrispondere)'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seg_id: &id013
+                  type: integer
+                ticket: *id011
+                documenti: *id012
+  /rpc/rekla-ticket-elimina:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: elimina il ticket con relazioni e allegati (l''uuid deve corrispondere)'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seg_id: *id013
+                uuid: &id014
+                  type: string
+  /rpc/rekla-relazioni-imposta:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: imposta i ticket figli di un padre'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                padre: *id013
+                figli: &id015
+                  type: array
+                  items: *id013
+                operatore: *id014
+  /rpc/rekla-aggiornamenti-conferma:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: conferma gli aggiornamenti ricevuti (escono dalla coda)'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: *id015
+  /rpc/rekla-aggiornamento-errore:
+    post:
+      tags:
+      - servizi
+      summary: 'Rekla: segna un aggiornamento che non si puo'' applicare'
+      x-gruppi:
+      - rekla
+      responses:
+        '200':
+          description: Risultato
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': *id007
+        '401': *id008
+        '403': *id009
+        '429': *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: *id013
+                descrizione: *id014
 components:
   securitySchemes:
     sessioneLizmap:
@@ -1641,7 +1966,7 @@ components:
           nullable: true
         issues:
           type: array
-          items: &id007 {}
+          items: &id016 {}
           x-tipo-postgresql: text[]
           nullable: true
         lett_targh:
@@ -1650,7 +1975,7 @@ components:
           nullable: true
         stati:
           type: array
-          items: *id007
+          items: *id016
           x-tipo-postgresql: character varying[]
           nullable: true
     R_tvcc_ticket:
@@ -2053,6 +2378,116 @@ components:
           x-tipo-postgresql: text
           nullable: true
         int_ty:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+    R_rekla_stati:
+      type: object
+      description: Stati previsti per i ticket (ordinare per id)
+      properties:
+        id:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+        stato:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+    R_rekla_vie:
+      type: object
+      description: Vie con almeno un civico e raggio di ricerca degli oggetti (metri)
+      properties:
+        via:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        raggio:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+    R_rekla_civici:
+      type: object
+      description: Numeri civici (filtrare con via, oppure leggere a pagine)
+      properties:
+        via:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        civico:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+    R_rekla_ticket_stati:
+      type: object
+      description: Stato attuale dei ticket nati in Rekla (filtrare con update_date)
+      properties:
+        seg_id:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+        rekla_id:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        uuid:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        stato:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        data:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        operatore:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        note:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        update_date:
+          type: string
+          format: date-time
+          x-tipo-postgresql: timestamp with time zone
+          nullable: true
+    R_rekla_aggiornamenti:
+      type: object
+      description: Aggiornamenti di ProSIT da riportare in Rekla (ordinare per action_date)
+      properties:
+        id:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+        action_description:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        action_user:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        action_date:
+          type: string
+          format: date-time
+          x-tipo-postgresql: timestamp without time zone
+          nullable: true
+        id_ticket:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+        id_prosit:
+          type: integer
+          x-tipo-postgresql: integer
+          nullable: true
+        action_ty:
+          type: string
+          x-tipo-postgresql: text
+          nullable: true
+        status:
           type: string
           x-tipo-postgresql: text
           nullable: true

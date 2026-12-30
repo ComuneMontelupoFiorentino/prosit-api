@@ -33,10 +33,11 @@ python3 "$QUI/bin/genera_api.py" --config "$W/api.yaml" --uscita "$W/gen"
 $P -d postgres -f "$QUI/tests/sorgenti.sql"
 $P -d postgres -v authenticator_pass=auth_test -v gateway_pass=gw_test -f "$QUI/sql/00_ruoli.sql"
 $P -d postgres -v ro_pass=ro_test -v rw_pass=rw_test -v base_ro=prosit_ro -v base_rw=prosit_rw -f "$QUI/sql/05_utenti_fdw.sql"
+$P -d segnalazioni_23 -f "$QUI/sql/esterni/rekla_segnalazioni_23.sql"
 $P -d postgres -f "$QUI/sql/10_database.sql"
 for f in 20_struttura 30_auth 40_admin; do $P -d api -f "$QUI/sql/$f.sql"; done
 $P -d api -v pw_prosit_api_ro=ro_test -v pw_prosit_api_rw=rw_test -f "$W/gen/sql/generato/50_risorse.sql"
-$P -d api -f "$QUI/sql/60_servizi.sql"
+for f in "$QUI"/sql/[67][0-9]_*.sql; do $P -d api -f "$f"; done
 python3 "$QUI/bin/genera_api.py" --config "$W/api.yaml" --uscita "$W/gen" --solo-openapi --psql "psql -h 127.0.0.1 -p 5433 -U postgres -d api"
 echo "== verifica"
 psql -X -At -d api -c "SELECT esito || ' | ' || controllo || ' | ' || dettaglio FROM api_admin.verifica()"
