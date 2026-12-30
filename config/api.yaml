@@ -40,6 +40,9 @@ gruppi:
   manutentori_verde:
     lizmap: [man_verde_es, man_int]
     descrizione: Manutentori del verde (esterni e interni)
+  rekla:
+    lizmap: [rekla]                        # solo l'utente tecnico con cui Rekla chiama le API
+    descrizione: Rekla (invio e aggiornamento dei ticket)
 
 # -----------------------------------------------------------------------------
 # DATABASE ESTERNI (postgres_fdw). La password e' PW_<UTENTE> in segreti.env.
@@ -95,7 +98,8 @@ risorse:
     descrizione: Segnalazioni (Rekla / Twproject / Prosit)
     sorgente: segn.segn.segn_id
     chiave: seg_id
-    escludi: [geom]
+    # recapiti del cittadino mai esposti: nessuna scheda li usa
+    escludi: [geom, seg_i_pvt_mail, seg_i_pvt_tel]
     lettura: [utenti]
   segnalazioni-cronologia:
     descrizione: Aggiornamenti di stato della segnalazione (filtrare con id_prosit)
@@ -125,6 +129,31 @@ risorse:
     descrizione: Elenco assegnatari (man_es -> alias_name)
     sorgente: segn.administration.assignee_list
     lettura: [utenti]
+
+  # --- REKLA (viste dello schema rekla_api: sql/esterni/rekla_segnalazioni_23.sql) ----
+  # Le operazioni di scrittura sono funzioni: sql/70_rekla.sql
+  rekla-stati:
+    descrizione: Stati previsti per i ticket (ordinare per id)
+    sorgente: segn.rekla_api.stati
+    lettura: [rekla]
+  rekla-vie:
+    descrizione: Vie con almeno un civico e raggio di ricerca degli oggetti (metri)
+    sorgente: segn.rekla_api.vie
+    lettura: [rekla]
+  rekla-civici:
+    descrizione: Numeri civici (filtrare con via, oppure leggere a pagine)
+    sorgente: segn.rekla_api.civici
+    lettura: [rekla]
+  rekla-ticket-stati:
+    descrizione: Stato attuale dei ticket nati in Rekla (filtrare con update_date)
+    sorgente: segn.rekla_api.ticket_stati
+    chiave: seg_id
+    lettura: [rekla]
+  rekla-aggiornamenti:
+    descrizione: Aggiornamenti di ProSIT da riportare in Rekla (ordinare per action_date)
+    sorgente: segn.rekla_api.aggiornamenti
+    chiave: id
+    lettura: [rekla]
 
   # --- TICKET EDIFICI (BIT) ---------------------------------------------------
   bit-ticket:
@@ -214,8 +243,9 @@ risorse:
   #     OR manteiner = CASE WHEN api_fn.in_gruppo_lizmap('man_verde_es') THEN 'Cooperativa orizzonti'
   #                         WHEN api_fn.in_gruppo_lizmap('man_int') THEN 'Manutentori interni' END
 
-# Tabelle esterne usate solo dalle funzioni di sql/60_servizi.sql
+# Tabelle esterne usate solo dalle funzioni di sql/6x_*.sql e sql/7x_*.sql
 importa:
+  - segn.rekla_api.comando
   - segn.administration.login_rekla_prosit
   - segn.audit.mail_queue
   - vp.gestione.pian_int
