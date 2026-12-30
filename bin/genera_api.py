@@ -294,7 +294,7 @@ def genera_openapi(cfg: dict, catalogo: dict | None) -> dict:
         "openapi": "3.0.3",
         "info": {
             "title": "Prosit API",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "description": (
                 "API REST dei servizi Prosit (segnalazioni, videosorveglianza, manomissioni, verde, illuminazione).\n\n"
                 "Esposte da PostgREST tramite il modulo Lizmap prositapi. I permessi sono GRANT di PostgreSQL sui ruoli di "
@@ -411,9 +411,20 @@ def genera_openapi(cfg: dict, catalogo: dict | None) -> dict:
         "calendario_elimina": ("post", "Calendario: cancella intervento",
                                {"id": {"type": "integer"}, "fonte": {"type": "string", "enum": ["verde", "strade"]}}),
     }
+    if "rekla" in cfg["gruppi"]:       # sql/70_rekla.sql, docs/REKLA.md
+        intero, testo, ticket = {"type": "integer"}, {"type": "string"}, {"type": "object", "description": "Campi: vedi docs/REKLA.md"}
+        interi, doc_url = {"type": "array", "items": intero}, {"type": "array", "items": {"type": "string", "format": "uri"}}
+        rpc.update({
+            "rekla_ticket_crea": ("post", "Rekla: nuovo ticket con allegati", {"ticket": ticket, "documenti": doc_url}),
+            "rekla_ticket_aggiorna": ("post", "Rekla: modifica dei campi inviati", {"seg_id": intero, "ticket": ticket, "documenti": doc_url}),
+            "rekla_ticket_elimina": ("post", "Rekla: elimina il ticket", {"seg_id": intero, "uuid": testo}),
+            "rekla_relazioni_imposta": ("post", "Rekla: imposta i figli di un ticket", {"padre": intero, "figli": interi, "operatore": testo}),
+            "rekla_aggiornamenti_conferma": ("post", "Rekla: conferma gli aggiornamenti ricevuti", {"ids": interi}),
+            "rekla_aggiornamento_errore": ("post", "Rekla: segna un aggiornamento non applicabile", {"id": intero, "descrizione": testo}),
+        })
     for fn, (metodo, summary, body) in rpc.items():
         f = cat_fun.get(fn, {})
-        op = {"tags": ["servizi"], "summary": f.get("descrizione") or summary, "x-gruppi": f.get("gruppi", ["utenti"]),
+        op = {"tags": ["servizi"], "summary": f.get("descrizione") or summary, "x-gruppi": f.get("gruppi", ["rekla" if fn.startswith("rekla_") else "utenti"]),
               "responses": {"200": ok_json("Risultato"), **errori}}
         if metodo == "get" and fn == "calendario_interventi":
             op["parameters"] = [{"name": n, "in": "query", "schema": {"type": "string", "format": "date"}} for n in ("dal", "al")]

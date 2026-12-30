@@ -7,7 +7,7 @@
 #   prosit-api installa         installazione (rilanciabile, non rigenera i segreti). Se
 #                               /etc/prosit-api non c'e' ancora fa tutto quello che si puo'
 #                               senza root e prepara lo script per l'amministratore.
-#   prosit-api applica          dopo ogni modifica di config/api.yaml o sql/6x_*.sql
+#   prosit-api applica          dopo ogni modifica di config/api.yaml, sql/6x_*.sql o sql/7x_*.sql
 #   prosit-api lizmap           (re)installa il modulo in Lizmap: DA LANCIARE DOPO OGNI
 #                               AGGIORNAMENTO DI LIZMAP (rilanciabile, non fa danni)
 #   prosit-api rimuovi-modulo   toglie il modulo da Lizmap in modo pulito
