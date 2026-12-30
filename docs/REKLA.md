@@ -14,6 +14,8 @@ al database: chiama le API con un utente tecnico di Lizmap.
    ```
    Se in `segn.segn_id` ci sono ticket doppi (stesso numero Rekla e stesso UUID) si ferma, li
    elenca e non cambia nulla: vanno tolti prima, perche' crea l'indice univoco che li impedisce.
+   Allarga anche 4 colonne dell'archivio `audit.deleted_segn_rekla`, senza le quali un ticket con note
+   oltre 255 caratteri non si puo' eliminare.
 3. `prosit-api applica`, poi `tests/collaudo_rekla.sh https://<server>/lizmap <utente-tecnico> [certificato.crt]`.
 
 ## Come e' fatto

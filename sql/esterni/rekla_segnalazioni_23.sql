@@ -42,6 +42,14 @@ BEGIN
    WHERE isfrom = 'rekla' AND seg_i_rek_alias IS NOT NULL AND seg_i_rek_n IS NOT NULL;
 END $$;
 
+-- L'archivio dei ticket eliminati aveva 4 colonne piu' strette di segn.segn_id: un ticket con note
+-- oltre 255 caratteri non si poteva eliminare ("value too long"). Stessa larghezza della tabella.
+ALTER TABLE IF EXISTS audit.deleted_segn_rekla
+  ALTER COLUMN seg_s_chv_n   TYPE text,
+  ALTER COLUMN segn_s_ass_n  TYPE text,
+  ALTER COLUMN segn_s_prob_n TYPE text,
+  ALTER COLUMN seg_i_ty_cont TYPE varchar(255);
+
 CREATE SCHEMA IF NOT EXISTS rekla_api;
 REVOKE ALL ON SCHEMA rekla_api FROM PUBLIC;
 COMMENT ON SCHEMA rekla_api IS 'Prosit API v2: operazioni di Rekla sui ticket (vedi prosit-api/sql/esterni)';
